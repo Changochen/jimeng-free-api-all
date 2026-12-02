@@ -2,9 +2,9 @@
 
 <div align="center">
 
-[![](https://img.shields.io/github/license/zhizinan1997/jimeng-free-api-all.svg)](LICENSE)
-![](https://img.shields.io/github/stars/zhizinan1997/jimeng-free-api-all.svg)
-![](https://img.shields.io/github/forks/zhizinan1997/jimeng-free-api-all.svg)
+[![](https://img.shields.io/github/license/changochen/jimeng-free-api-all.svg)](LICENSE)
+![](https://img.shields.io/github/stars/changochen/jimeng-free-api-all.svg)
+![](https://img.shields.io/github/forks/changochen/jimeng-free-api-all.svg)
 
 > **本项目基于 [LLM-Red-Team/jimeng-free-api](https://github.com/LLM-Red-Team/jimeng-free-api) 二次开发，感谢原作者的贡献！**
 >
@@ -170,7 +170,7 @@ docker run -it -d --init --name jimeng-free-api \
   -p 8001:8000 \
   -v jimeng-data:/app/data \
   -e TZ=Asia/Shanghai \
-  ghcr.io/zhizinan1997/jimeng-free-api-all:latest
+  ghcr.io/changochen/jimeng-free-api-all:latest
 ```
 
 **参数说明**：
@@ -179,7 +179,7 @@ docker run -it -d --init --name jimeng-free-api \
 - `-v jimeng-data:/app/data`：**强烈建议挂载**，用于持久化保存统计数据、媒体记录和管理员密码。
 - `-e TZ=Asia/Shanghai`：设置时区，确保日志和统计时间准确。
 
-已有部署更新时，先执行 `docker pull ghcr.io/zhizinan1997/jimeng-free-api-all:latest`，再用原有端口、数据卷及账号池加密密钥重新创建容器；仅重启旧容器不会更新代码。启动日志应显示 `Version: 1.2.8`。
+已有部署更新时，先执行 `docker pull ghcr.io/changochen/jimeng-free-api-all:latest`，再用原有端口、数据卷及账号池加密密钥重新创建容器；仅重启旧容器不会更新代码。启动日志应显示 `Version: 1.2.8`。
 
 ---
 
@@ -190,7 +190,7 @@ docker run -it -d --init --name jimeng-free-api \
 ### 1. 克隆仓库
 
 ```bash
-git clone https://github.com/zhizinan1997/jimeng-free-api-all.git
+git clone https://github.com/changochen/jimeng-free-api-all.git
 cd jimeng-free-api-all
 ```
 
@@ -439,7 +439,7 @@ docker run -it -d --init --name jimeng-free-api \
   -p 8001:8000 \
   -v jimeng-data:/app/data \
   -e TZ=Asia/Shanghai \
-  ghcr.io/zhizinan1997/jimeng-free-api-all:latest
+  ghcr.io/changochen/jimeng-free-api-all:latest
 ```
 
 预装 Chromium 会让镜像增加约 805MB。不需要该能力时可自行构建精简镜像（此时请一并用环境变量关闭浏览器传输，避免多余的启动尝试）：
