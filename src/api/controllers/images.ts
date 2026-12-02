@@ -19,6 +19,9 @@ const WEB_VERSION = "7.5.0";
 const MIN_VERSION = "3.0.2";
 
 const MODEL_MAP = {
+  "jimeng-image-5.5": "high_aes_general_v55",
+  "jimeng-image-seedream-5.5": "high_aes_general_v55",
+  "seedream-5.5": "high_aes_general_v55",
   "jimeng-image-5.0-pro": "high_aes_general_v50p_large",
   "jimeng-image-5.0-lite": "high_aes_general_v50",
   "jimeng-image-4.7": "high_aes_general_v43",
@@ -34,6 +37,9 @@ const MODEL_MAP = {
 function isHighResImageModel(modelName: string, modelConfig?: JimengModelConfig) {
   if (modelConfig) return modelConfig.supportedResolutions.includes("2k");
   return [
+    "jimeng-image-5.5",
+    "jimeng-image-seedream-5.5",
+    "seedream-5.5",
     "jimeng-image-5.0-lite",
     "jimeng-image-4.7",
     "jimeng-image-4.6",
@@ -46,6 +52,8 @@ function isHighResImageModel(modelName: string, modelConfig?: JimengModelConfig)
 function getImageResolutionLevels(modelName: string) {
   if (modelName === "jimeng-image-2.0-pro") return ["1k"];
   if (modelName === "jimeng-image-5.0-pro") return ["4k", "2k", "1.5k"];
+  if (["jimeng-image-5.5", "jimeng-image-seedream-5.5", "seedream-5.5"].includes(modelName))
+    return ["2k", "1.5k"];
   if (isHighResImageModel(modelName)) return ["4k", "2k"];
   return ["1k"];
 }

@@ -13,8 +13,11 @@ const DRAFT_VERSION = "3.3.20";
 const WEB_VERSION = "7.5.0";
 const DEFAULT_VIDEO_DURATIONS = [5, 10];
 const SEEDANCE_2_DURATIONS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+const SEEDANCE_25_FLASH_DURATIONS = Array.from({ length: 27 }, (_, i) => i + 4);
 const MODEL_MAP = {
   "jimeng-video-seedance-2.5": "dreamina_seedance_45_pro",
+  "jimeng-video-seedance-2.5-flash": "dreamina_seedance_45_flash",
+  "seedance-2.5-flash": "dreamina_seedance_45_flash",
   "jimeng-video-seedance-2.0-mini": "dreamina_seedance_40_mini",
   "jimeng-video-seedance-2.0": "dreamina_seedance_40_pro",
   "seedance-2.0": "dreamina_seedance_40_pro",
@@ -56,6 +59,18 @@ const VIDEO_MODEL_CONFIG: Record<
     defaultBenefit: "",
     benefits: {},
     supportsLongDuration: true,
+  },
+  "jimeng-video-seedance-2.5-flash": {
+    defaultResolution: "720p",
+    supportedResolutions: ["720p", "480p"],
+    defaultBenefit: "seedance_25_flash_720p_output",
+    benefits: {
+      "720p": "seedance_25_flash_720p_output",
+      "480p": "seedance_25_flash_480p_output",
+    },
+    supportsLongDuration: true,
+    defaultDuration: 5,
+    supportedDurations: SEEDANCE_25_FLASH_DURATIONS,
   },
   "jimeng-video-seedance-2.0-mini": {
     defaultResolution: "720p",

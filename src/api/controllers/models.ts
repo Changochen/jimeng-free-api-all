@@ -27,8 +27,11 @@ const DRAFT_VERSION = "3.3.20";
 const WEB_VERSION = "7.5.0";
 const MODEL_CACHE_TTL_MS = Number(process.env.JIMENG_MODEL_CACHE_TTL_MS || 5 * 60 * 1000);
 const SEEDANCE_2_DURATIONS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+// Seedance 2.5 Flash：官网 frames 选项为 96~720 帧（24fps），即 4~30 秒
+const SEEDANCE_25_FLASH_DURATIONS = Array.from({ length: 27 }, (_, i) => i + 4);
 
 const IMAGE_REQ_KEY_IDS: Record<string, string> = {
+  high_aes_general_v55: "jimeng-image-5.5",
   high_aes_general_v50p_large: "jimeng-image-5.0-pro",
   high_aes_general_v50: "jimeng-image-5.0-lite",
   high_aes_general_v43: "jimeng-image-4.7",
@@ -43,6 +46,7 @@ const IMAGE_REQ_KEY_IDS: Record<string, string> = {
 
 const VIDEO_REQ_KEY_IDS: Record<string, string> = {
   dreamina_seedance_45_pro: "jimeng-video-seedance-2.5",
+  dreamina_seedance_45_flash: "jimeng-video-seedance-2.5-flash",
   dreamina_seedance_40_mini: "jimeng-video-seedance-2.0-mini",
   dreamina_seedance_40: "jimeng-video-seedance-2.0-fast",
   dreamina_seedance_40_pro: "jimeng-video-seedance-2.0",
@@ -57,6 +61,18 @@ const VIDEO_REQ_KEY_IDS: Record<string, string> = {
 };
 
 const STATIC_IMAGE_MODELS: JimengModelConfig[] = [
+  {
+    id: "jimeng-image-5.5",
+    type: "image",
+    name: "Seedream 5.5",
+    description: "Jimeng image generation model Seedream 5.5",
+    modelReqKey: "high_aes_general_v55",
+    defaultResolution: "2k",
+    // 官网另有 3k 档位，但当前尺寸映射只覆盖 1k/1.5k/2k/4k，暂不开放
+    supportedResolutions: ["2k", "1.5k"],
+    aliases: ["jimeng-image-seedream-5.5", "seedream-5.5"],
+    source: "static",
+  },
   {
     id: "jimeng-image-5.0-pro",
     type: "image",
@@ -170,6 +186,25 @@ const STATIC_IMAGE_MODELS: JimengModelConfig[] = [
 ];
 
 const STATIC_VIDEO_MODELS: JimengModelConfig[] = [
+  {
+    id: "jimeng-video-seedance-2.5-flash",
+    type: "video",
+    name: "Seedance 2.5 Flash",
+    description: "Jimeng Seedance 2.5 Flash video generation model",
+    modelReqKey: "dreamina_seedance_45_flash",
+    defaultResolution: "720p",
+    supportedResolutions: ["720p", "480p"],
+    aliases: ["seedance-2.5-flash"],
+    benefits: {
+      "720p": "seedance_25_flash_720p_output",
+      "480p": "seedance_25_flash_480p_output",
+    },
+    defaultBenefit: "seedance_25_flash_720p_output",
+    supportsLongDuration: true,
+    defaultDuration: 5,
+    supportedDurations: SEEDANCE_25_FLASH_DURATIONS,
+    source: "static",
+  },
   {
     id: "jimeng-video-seedance-2.5",
     type: "video",

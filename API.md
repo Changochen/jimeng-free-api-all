@@ -411,7 +411,8 @@ curl -X POST http://localhost:8000/token/points \
 
 | 模型 ID | 说明 | 分辨率 |
 |---|---|---|
-| `jimeng-image-5.0-pro` | Seedream 5.0 Pro（最新） | 4K / 2K / 1.5K |
+| `jimeng-image-5.5` | Seedream 5.5（最新，别名 `jimeng-image-seedream-5.5`） | 2K / 1.5K |
+| `jimeng-image-5.0-pro` | Seedream 5.0 Pro | 4K / 2K / 1.5K |
 | `jimeng-image-5.0-lite` | Seedream 5.0 Lite（默认） | 4K / 2K |
 | `jimeng-image-4.7` | Seedream 4.7 | 4K / 2K |
 | `jimeng-image-4.6` | Seedream 4.6 | 4K / 2K |
@@ -427,6 +428,7 @@ curl -X POST http://localhost:8000/token/points \
 | 模型 ID | 说明 | 分辨率 | 时长 |
 |---|---|---|---|
 | `jimeng-video-seedance-2.5` | Seedance 2.5 | 720p | 5s / 10s |
+| `jimeng-video-seedance-2.5-flash` | Seedance 2.5 Flash | 720p / 480p | 4s ~ 30s（默认 5s） |
 | `jimeng-video-seedance-2.0` | Seedance 2.0（默认） | 720p | 4s ~ 15s（默认 5s） |
 | `jimeng-video-seedance-2.0-pro` | `jimeng-video-seedance-2.0` 的兼容别名 | 720p | 4s ~ 15s（默认 5s） |
 | `jimeng-video-seedance-2.0-fast` | Seedance 2.0 Fast | 720p | 4s ~ 15s（默认 5s） |
