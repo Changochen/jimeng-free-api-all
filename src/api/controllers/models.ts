@@ -27,8 +27,8 @@ const DRAFT_VERSION = "3.3.20";
 const WEB_VERSION = "7.5.0";
 const MODEL_CACHE_TTL_MS = Number(process.env.JIMENG_MODEL_CACHE_TTL_MS || 5 * 60 * 1000);
 const SEEDANCE_2_DURATIONS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
-// Seedance 2.5 Flash：官网 frames 选项为 96~720 帧（24fps），即 4~30 秒
-const SEEDANCE_25_FLASH_DURATIONS = Array.from({ length: 27 }, (_, i) => i + 4);
+// Seedance 2.5 / 2.5 Flash：官网 frames 选项为 96~720 帧（24fps），即 4~30 秒
+const SEEDANCE_25_DURATIONS = Array.from({ length: 27 }, (_, i) => i + 4);
 
 const IMAGE_REQ_KEY_IDS: Record<string, string> = {
   high_aes_general_v55: "jimeng-image-5.5",
@@ -202,7 +202,7 @@ const STATIC_VIDEO_MODELS: JimengModelConfig[] = [
     defaultBenefit: "seedance_25_flash_720p_output",
     supportsLongDuration: true,
     defaultDuration: 5,
-    supportedDurations: SEEDANCE_25_FLASH_DURATIONS,
+    supportedDurations: SEEDANCE_25_DURATIONS,
     source: "static",
   },
   {
@@ -212,8 +212,18 @@ const STATIC_VIDEO_MODELS: JimengModelConfig[] = [
     description: "Jimeng Seedance 2.5 video generation model",
     modelReqKey: "dreamina_seedance_45_pro",
     defaultResolution: "720p",
-    supportedResolutions: ["720p"],
+    supportedResolutions: ["4k", "1080p", "720p", "480p"],
+    aliases: ["seedance-2.5"],
+    benefits: {
+      "4k": "seedance_25_4k_output",
+      "1080p": "seedance_25_1080p_output",
+      "720p": "seedance_25_720p_output",
+      "480p": "seedance_25_480p_output",
+    },
+    defaultBenefit: "seedance_25_720p_output",
     supportsLongDuration: true,
+    defaultDuration: 5,
+    supportedDurations: SEEDANCE_25_DURATIONS,
     source: "static",
   },
   {
@@ -521,7 +531,38 @@ function inferImageResolutions(modelReqKey: string, staticConfig?: JimengModelCo
   return ["1k"];
 }
 
+/**
+ * 读取视频模型 options 中某个枚举选项的取值（如 resolution / frames / fps）
+ */
+function getVideoOptionEnum(candidate: any, key: string): any[] {
+  const option = Array.isArray(candidate?.options)
+    ? candidate.options.find((item: any) => item?.key === key)
+    : undefined;
+  const enumVal = option?.enum_val;
+  const values = enumVal?.string_value || enumVal?.int_value || enumVal?.double_value;
+  return Array.isArray(values) ? values : [];
+}
+
+/**
+ * 从官网 frames / fps 选项推导支持的整数秒时长
+ */
+function inferVideoDurations(candidate: any): number[] | undefined {
+  const fpsValues = getVideoOptionEnum(candidate, "fps").map(Number);
+  const fps = fpsValues.length === 1 && fpsValues[0] > 0 ? fpsValues[0] : undefined;
+  if (!fps) return undefined;
+  const durations = getVideoOptionEnum(candidate, "frames")
+    .map((frames) => Number(frames) / fps)
+    .filter((duration) => Number.isInteger(duration) && duration > 0);
+  return durations.length > 0 ? [...new Set(durations)].sort((a, b) => a - b) : undefined;
+}
+
 function inferVideoResolutions(staticConfig?: JimengModelConfig, candidate?: any) {
+  // 官网新版配置：options 中 key=resolution 的枚举项
+  const optionResolutions = sortVideoResolutions(
+    getVideoOptionEnum(candidate, "resolution").map((value) => String(value).toLowerCase())
+  );
+  if (optionResolutions.length > 0) return optionResolutions;
+
   const preferred = collectPreferredResolutions(candidate);
   const sorted = sortVideoResolutions(preferred);
   if (sorted.length > 0) return sorted;
@@ -547,6 +588,23 @@ function collectBenefitTypes(value: any, out: string[] = [], seen = new Set<any>
 
 function collectVideoBenefits(candidate: any, resolutions: string[], staticConfig?: JimengModelConfig) {
   const benefits: Record<string, string> = { ...(staticConfig?.benefits || {}) };
+
+  // 优先使用官网按分辨率给出的标准价格（price）。Seedance 2.5 起每个分辨率还带有
+  // long_video_price / no_input_video_price 等变体，按名称模糊匹配会误选到这些变体。
+  const priceConfigs = candidate?.commercial_config?.resolution_price_configs;
+  if (Array.isArray(priceConfigs)) {
+    let found = false;
+    for (const config of priceConfigs) {
+      const resolution = String(config?.resolution || "").toLowerCase();
+      const benefitType = config?.price?.benefit_type;
+      if (resolution && typeof benefitType === "string" && benefitType) {
+        benefits[resolution] = benefitType;
+        found = true;
+      }
+    }
+    if (found) return benefits;
+  }
+
   const benefitTypes = collectBenefitTypes(candidate);
 
   for (const benefitType of benefitTypes) {
@@ -626,6 +684,13 @@ function parseVideoModel(candidate: any): JimengModelConfig | null {
     modelReqKey;
   const supportedResolutions = inferVideoResolutions(staticConfig, candidate);
   const benefits = collectVideoBenefits(candidate, supportedResolutions, staticConfig);
+  const defaultResolution =
+    staticConfig?.defaultResolution && supportedResolutions.includes(staticConfig.defaultResolution)
+      ? staticConfig.defaultResolution
+      : supportedResolutions.includes("720p")
+        ? "720p"
+        : supportedResolutions[0] || "720p";
+  const supportedDurations = inferVideoDurations(candidate) || staticConfig?.supportedDurations;
 
   return {
     ...(staticConfig || {}),
@@ -637,13 +702,13 @@ function parseVideoModel(candidate: any): JimengModelConfig | null {
       staticConfig?.description ||
       `Jimeng video model ${name}`,
     modelReqKey,
-    defaultResolution:
-      staticConfig?.defaultResolution ||
-      (supportedResolutions.includes("720p") ? "720p" : supportedResolutions[0] || "720p"),
+    defaultResolution,
     supportedResolutions,
+    supportedDurations,
     benefits,
     defaultBenefit:
-      benefits[supportedResolutions[0]] ||
+      benefits[defaultResolution] ||
+      candidate?.commercial_config?.default?.benefit_type ||
       Object.values(benefits)[0] ||
       staticConfig?.defaultBenefit ||
       "basic_video_operation_vgfm_v_three",

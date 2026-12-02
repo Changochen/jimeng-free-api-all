@@ -427,7 +427,7 @@ curl -X POST http://localhost:8000/token/points \
 
 | 模型 ID | 说明 | 分辨率 | 时长 |
 |---|---|---|---|
-| `jimeng-video-seedance-2.5` | Seedance 2.5 | 720p | 5s / 10s |
+| `jimeng-video-seedance-2.5` | Seedance 2.5 | 4K / 1080p / 720p / 480p（默认 720p） | 4s ~ 30s（默认 5s） |
 | `jimeng-video-seedance-2.5-flash` | Seedance 2.5 Flash | 720p / 480p | 4s ~ 30s（默认 5s） |
 | `jimeng-video-seedance-2.0` | Seedance 2.0（默认） | 720p | 4s ~ 15s（默认 5s） |
 | `jimeng-video-seedance-2.0-pro` | `jimeng-video-seedance-2.0` 的兼容别名 | 720p | 4s ~ 15s（默认 5s） |
