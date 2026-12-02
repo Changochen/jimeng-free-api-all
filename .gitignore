@@ -15,3 +15,6 @@ data/
 *.db-wal
 *.sqlite
 *.sqlite3
+
+# 单文件可执行程序产物
+release/

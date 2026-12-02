@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build (Node)
+        run: npm run build
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  # 在各平台本机编译单文件可执行程序，并实际启动一次确认能跑
+  executable:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile || bun install
+
+      - name: Compile executable
+        run: bun run scripts/build-bin.ts --outdir release
+
+      - name: Smoke test (run outside the repo)
+        shell: bash
+        run: |
+          bin="$(ls "$PWD"/release/jimeng-free-api-v* | grep -v '\.map$' | head -n1)"
+          workdir="$(mktemp -d)"
+          cd "$workdir"
+          "$bin" --port 18000 > server.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:18000/ping | grep -q pong; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:18000/ping | grep -q pong || { cat server.log; exit 1; }
+          curl -sf http://127.0.0.1:18000/ -o /dev/null || { cat server.log; exit 1; }
+          curl -sf http://127.0.0.1:18000/v1/models | grep -q jimeng-image || { cat server.log; exit 1; }
+          kill $pid || true

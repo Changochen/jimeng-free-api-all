@@ -1,6 +1,7 @@
 import fs from 'fs-extra';
 
 import Response from '@/lib/response/Response.ts';
+import { getEmbeddedFile } from '@/lib/embedded.ts';
 import images from "./images.ts";
 import chat from "./chat.ts";
 import ping from "./ping.ts";
@@ -15,7 +16,10 @@ export default [
     {
         get: {
             '/': async () => {
-                const content = await fs.readFile('public/index.html');
+                // 优先读取磁盘上的页面，单文件可执行程序中回落到内嵌版本
+                const content = (await fs.pathExists('public/index.html'))
+                    ? await fs.readFile('public/index.html')
+                    : getEmbeddedFile('public/index.html');
                 return new Response(content, {
                     type: 'html',
                     headers: {

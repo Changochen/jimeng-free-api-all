@@ -6,6 +6,7 @@ import _ from 'lodash';
 
 import environment from '../environment.ts';
 import util from '../util.ts';
+import { getEmbeddedFile } from '../embedded.ts';
 
 const CONFIG_PATH = path.join(path.resolve(), 'configs/', environment.env, "/service.yml");
 
@@ -58,9 +59,11 @@ export class ServiceConfig {
 
     static load() {
         const external = _.pickBy(environment, (v, k) => ["name", "host", "port"].includes(k) && !_.isUndefined(v));
-        if(!fs.pathExistsSync(CONFIG_PATH)) return new ServiceConfig(external);
-        const data = yaml.parse(fs.readFileSync(CONFIG_PATH).toString());
-        return new ServiceConfig({ ...data, ...external });
+        const content = fs.pathExistsSync(CONFIG_PATH)
+            ? fs.readFileSync(CONFIG_PATH).toString()
+            : getEmbeddedFile(`configs/${environment.env}/service.yml`);
+        if (!content) return new ServiceConfig(external);
+        return new ServiceConfig({ ...yaml.parse(content), ...external });
     }
 
 }

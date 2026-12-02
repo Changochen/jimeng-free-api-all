@@ -1,0 +1,60 @@
+name: Build Executable Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to upload assets to. Leave empty to only build artifacts.
+        required: false
+        type: string
+
+jobs:
+  build-executables:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile || bun install
+
+      - name: Compile executables for all platforms
+        run: bun run scripts/build-bin.ts --all --outdir release
+
+      - name: Package
+        run: |
+          cd release
+          rm -f *.map
+          for f in jimeng-free-api-v*; do
+            case "$f" in
+              *.exe) zip -9 "${f%.exe}.zip" "$f" && rm "$f" ;;
+              *) chmod +x "$f" && tar -czf "$f.tar.gz" "$f" && rm "$f" ;;
+            esac
+          done
+          sha256sum * > SHA256SUMS.txt
+          ls -la
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jimeng-free-api-executables
+          path: release/*
+
+      - name: Upload to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" release/* --clobber
+
+      - name: Upload to existing release (manual)
+        if: github.event_name == 'workflow_dispatch' && inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.tag }}" release/* --clobber

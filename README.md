@@ -15,6 +15,15 @@
 
 ## 更新日志
 
+### 未发布
+
+- **单文件可执行程序**：新增 `npm run build:bin`，用 Bun 把服务编译成一个可执行文件（Linux / macOS / Windows），无需安装 Node.js、无需 `npm install`，双击或 `./jimeng-free-api` 即可启动，详见「单文件可执行程序」章节；发布 Release 时自动构建各平台版本。
+- **新增模型**：`jimeng-image-5.5`（Seedream 5.5）、`jimeng-video-seedance-2.5-flash`；补全 `jimeng-video-seedance-2.5` 的分辨率（4K/1080p/720p/480p）与 4~30 秒时长。Seedance 2.5 系列需要即梦会员。
+- **修复视频计费类型**：按官网每个分辨率的标准价格选取 `benefit_type`，不再误选超长视频 / 无输入视频等变体（影响 Seedance 2.5、2.5 Flash、视频 4.0）；官网动态配置的分辨率、时长解析也更准确。
+- **错误提示更清晰**：`sessionid` 失效、需要会员、上游繁忙等情况返回明确的中文提示；`/v1/*` 接口出错时返回对应的 HTTP 状态码，并附带 OpenAI 兼容的 `error` 字段，OpenAI SDK 能直接读到错误原因（原有 `code` / `message` 字段保留；如需旧行为可设置 `JIMENG_LEGACY_ERROR_STATUS=true`）。
+- **安全与稳定性**：升级存在漏洞的依赖（`npm audit` 清零）；移除源码中遗留的调试 Cookie；HTTP 4xx 不再无意义重试；图片轮询间隔逐步拉长。
+- **工程化**：模型配置统一到 `models.ts` 一处维护；新增单元测试（`npm test`）与 CI（类型检查、测试、构建、三平台可执行文件冒烟测试）。
+
 ### 2026-09-27（v1.2.8）
 
 - **新增浏览器传输层，默认开启（`auto`）**：Seedance 2.0 / 2.0 Fast（上游 `dreamina_seedance_40_pro` / `dreamina_seedance_40`）被上游风控中间件拦截（`ret=4013`，不消耗积分）时，服务会自动改用真实浏览器里的即梦页面完成签名后重试，对调用方无感知；其他模型与接口不受影响。实测同一账号同一请求：纯服务端返回 `4013`，经浏览器传输后风控放行。详见「上游风控与浏览器传输」章节。
@@ -209,13 +218,65 @@ npm start
 
 ---
 
+## 📦 单文件可执行程序（无需 Node.js）
+
+不想每次 `npm install && npm run build && npm start`？可以把服务编译成**一个可执行文件**，拷到任何机器上直接运行，不需要安装 Node.js 或任何依赖。
+
+### 下载
+
+到 [Releases](../../releases) 页面下载对应平台的文件：
+
+| 平台 | 文件 |
+|---|---|
+| Windows x64 | `jimeng-free-api-v*-windows-x64.zip` |
+| macOS Apple 芯片 | `jimeng-free-api-v*-darwin-arm64.tar.gz` |
+| macOS Intel | `jimeng-free-api-v*-darwin-x64.tar.gz` |
+| Linux x64 | `jimeng-free-api-v*-linux-x64.tar.gz` |
+| Linux ARM64 | `jimeng-free-api-v*-linux-arm64.tar.gz` |
+
+### 自己编译
+
+需要安装 [Bun](https://bun.sh)（1.4 及以上）：
+
+```bash
+bun install
+```
+
+```bash
+npm run build:bin
+```
+
+产物在 `release/` 目录。交叉编译全部平台用 `npm run build:bin:all`。
+
+### 运行
+
+```bash
+./jimeng-free-api-v1.2.8
+```
+
+Windows 下双击 `.exe` 或在命令行运行即可。常用参数：
+
+- `--port 9000`：修改端口（默认 8000）
+- `--host 127.0.0.1`：只允许本机访问
+
+说明：
+
+- 数据库（`data/`）和日志（`logs/`）会创建在**运行时所在的目录**，升级时保留这两个目录即可。
+- 默认配置和管理控制台页面已打包进可执行文件；如需修改配置，在运行目录下放置 `configs/dev/service.yml` / `configs/dev/system.yml`，会优先于内置配置。
+- 可执行文件内**不含浏览器传输**（playwright），遇到上游风控（`4013`）时不会自动改用浏览器重试。需要这项能力请使用 Docker 镜像或 `npm start` 方式部署。
+- macOS 首次运行如提示"无法验证开发者"，可执行 `xattr -d com.apple.quarantine ./jimeng-free-api-v*` 后再运行。
+
+---
+
 ## 🧩 支持的模型列表
 
 ### 🖼️ 图像生成
 
 | 模型名称               | 说明                      | 分辨率    |
 | :--------------------- | :------------------------ | :-------- |
-| `jimeng-image-5.0-lite` | 即梦 5.0 Lite 版本（最新） | 2K (默认) / 4K |
+| `jimeng-image-5.5`     | Seedream 5.5（最新）      | 2K (默认) / 1.5K |
+| `jimeng-image-5.0-pro` | Seedream 5.0 Pro          | 2K (默认) / 4K / 1.5K |
+| `jimeng-image-5.0-lite` | 即梦 5.0 Lite 版本（默认） | 2K (默认) / 4K |
 | `jimeng-image-4.7`     | 即梦 4.7 版本             | 2K (默认) / 4K |
 | `jimeng-image-4.6`     | 即梦 4.6 版本             | 2K (默认) / 4K |
 | `jimeng-image-4.5`     | 即梦 4.5 版本             | 2K (默认) / 4K |
@@ -229,7 +290,9 @@ npm start
 
 | 模型名称                | 说明           | 支持时长 |
 | :---------------------- | :------------- | :------- |
-| `jimeng-video-seedance-2.0-mini` | Seedance 2.0 Mini | 5s / 10s |
+| `jimeng-video-seedance-2.5` | Seedance 2.5（需会员） | 4~30s |
+| `jimeng-video-seedance-2.5-flash` | Seedance 2.5 Flash（需会员） | 4~30s |
+| `jimeng-video-seedance-2.0-mini` | Seedance 2.0 Mini | 4~15s |
 | `jimeng-video-seedance-2.0-fast` | Seedance 2.0 Fast VIP | 5s / 10s |
 | `jimeng-video-seedance-2.0-pro`  | Seedance 2.0 VIP | 5s / 10s |
 | `jimeng-video-seedance-1.5-pro`  | Seedance 1.5 Pro | 5s / 10s |

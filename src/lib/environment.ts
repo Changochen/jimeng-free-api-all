@@ -4,6 +4,8 @@ import fs from 'fs-extra';
 import minimist from 'minimist';
 import _ from 'lodash';
 
+import { getEmbeddedAssets } from './embedded.ts';
+
 const cmdArgs = minimist(process.argv.slice(2));  //获取命令行参数
 const envVars = process.env;  //获取环境变量
 
@@ -37,8 +39,19 @@ class Environment {
 
 }
 
+/**
+ * 读取 package.json：单文件可执行程序使用内嵌版本，否则读取工作目录下的文件
+ */
+function loadPackageJson() {
+    const embedded = getEmbeddedAssets().packageJson;
+    if (embedded) return JSON.parse(embedded);
+    const filePath = path.join(path.resolve(), "package.json");
+    if (fs.pathExistsSync(filePath)) return JSON.parse(fs.readFileSync(filePath).toString());
+    return { name: "jimeng-free-api", version: "unknown" };
+}
+
 export default new Environment({
     cmdArgs,
     envVars,
-    package: JSON.parse(fs.readFileSync(path.join(path.resolve(), "package.json")).toString())
+    package: loadPackageJson()
 });

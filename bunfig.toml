@@ -1,0 +1,3 @@
+[test]
+# 测试前设置临时数据库路径，避免写入 ./data
+preload = ["./test/setup.ts"]

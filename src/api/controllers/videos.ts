@@ -5,194 +5,25 @@ import EX from "@/api/consts/exceptions.ts";
 import util from "@/lib/util.ts";
 import { getCredit, receiveCredit, request, uploadFile } from "./core.ts";
 import logger from "@/lib/logger.ts";
-import { JimengModelConfig, resolveVideoModelConfig } from "./models.ts";
+import {
+  DEFAULT_VIDEO_MODEL,
+  JimengModelConfig,
+  getStaticModelConfigOrDefault,
+  resolveVideoModelConfig,
+} from "./models.ts";
 
 const DEFAULT_ASSISTANT_ID = 513695;
-export const DEFAULT_MODEL = "jimeng-video-seedance-2.0";
+export const DEFAULT_MODEL = DEFAULT_VIDEO_MODEL;
 const DRAFT_VERSION = "3.3.20";
 const WEB_VERSION = "7.5.0";
 const DEFAULT_VIDEO_DURATIONS = [5, 10];
-const SEEDANCE_2_DURATIONS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
-const SEEDANCE_25_DURATIONS = Array.from({ length: 27 }, (_, i) => i + 4);
-const MODEL_MAP = {
-  "jimeng-video-seedance-2.5": "dreamina_seedance_45_pro",
-  "seedance-2.5": "dreamina_seedance_45_pro",
-  "jimeng-video-seedance-2.5-flash": "dreamina_seedance_45_flash",
-  "seedance-2.5-flash": "dreamina_seedance_45_flash",
-  "jimeng-video-seedance-2.0-mini": "dreamina_seedance_40_mini",
-  "jimeng-video-seedance-2.0": "dreamina_seedance_40_pro",
-  "seedance-2.0": "dreamina_seedance_40_pro",
-  "seedance-2.0-pro": "dreamina_seedance_40_pro",
-  "jimeng-video-seedance-2.0-pro": "dreamina_seedance_40_pro",
-  "jimeng-video-seedance-2.0-fast": "dreamina_seedance_40",
-  "seedance-2.0-fast": "dreamina_seedance_40",
-  "jimeng-video-seedance-2.0-fast-vip": "dreamina_seedance_40_vision",
-  "seedance-2.0-fast-vip": "dreamina_seedance_40_vision",
-  "jimeng-video-seedance-2.0-vip": "dreamina_seedance_40_pro_vision",
-  "seedance-2.0-vip": "dreamina_seedance_40_pro_vision",
-  "jimeng-video-seedance-1.5-pro": "dreamina_ic_generate_video_model_vgfm_3.5_pro",
-  "jimeng-video-3.0-pro": "dreamina_ic_generate_video_model_vgfm_3.0_pro",
-  "jimeng-video-3.0": "dreamina_ic_generate_video_model_vgfm_3.0",
-  "jimeng-video-3.0-fast": "dreamina_ic_generate_video_model_vgfm_3.0_fast",
-  "jimeng-video-s2.0": "dreamina_ic_generate_video_model_vgfm_lite",
-  "jimeng-video-2.0-pro": "dreamina_ic_generate_video_model_vgfm1.0",
-};
 
 export function getModel(model: string) {
-  return MODEL_MAP[model] || MODEL_MAP[DEFAULT_MODEL];
+  return getStaticModelConfigOrDefault(model, "video").modelReqKey;
 }
 
-const VIDEO_MODEL_CONFIG: Record<
-  string,
-  {
-    defaultResolution: string;
-    supportedResolutions: string[];
-    benefits: Record<string, string>;
-    defaultBenefit: string;
-    supportsLongDuration: boolean;
-    defaultDuration?: number;
-    supportedDurations?: number[];
-  }
-> = {
-  "jimeng-video-seedance-2.5": {
-    defaultResolution: "720p",
-    supportedResolutions: ["4k", "1080p", "720p", "480p"],
-    defaultBenefit: "seedance_25_720p_output",
-    benefits: {
-      "4k": "seedance_25_4k_output",
-      "1080p": "seedance_25_1080p_output",
-      "720p": "seedance_25_720p_output",
-      "480p": "seedance_25_480p_output",
-    },
-    supportsLongDuration: true,
-    defaultDuration: 5,
-    supportedDurations: SEEDANCE_25_DURATIONS,
-  },
-  "jimeng-video-seedance-2.5-flash": {
-    defaultResolution: "720p",
-    supportedResolutions: ["720p", "480p"],
-    defaultBenefit: "seedance_25_flash_720p_output",
-    benefits: {
-      "720p": "seedance_25_flash_720p_output",
-      "480p": "seedance_25_flash_480p_output",
-    },
-    supportsLongDuration: true,
-    defaultDuration: 5,
-    supportedDurations: SEEDANCE_25_DURATIONS,
-  },
-  "jimeng-video-seedance-2.0-mini": {
-    defaultResolution: "720p",
-    supportedResolutions: ["720p"],
-    defaultBenefit: "seedance_20_mini_720p_output",
-    benefits: {
-      "720p": "seedance_20_mini_720p_output",
-    },
-    supportsLongDuration: true,
-    defaultDuration: 5,
-    supportedDurations: SEEDANCE_2_DURATIONS,
-  },
-  "jimeng-video-seedance-2.0-fast": {
-    defaultResolution: "720p",
-    supportedResolutions: ["720p"],
-    defaultBenefit: "dreamina_seedance_20_fast",
-    benefits: {
-      "720p": "dreamina_seedance_20_fast",
-    },
-    supportsLongDuration: true,
-    defaultDuration: 5,
-    supportedDurations: SEEDANCE_2_DURATIONS,
-  },
-  "jimeng-video-seedance-2.0": {
-    defaultResolution: "720p",
-    supportedResolutions: ["720p"],
-    defaultBenefit: "dreamina_video_seedance_20_pro",
-    benefits: {
-      "720p": "dreamina_video_seedance_20_pro",
-    },
-    supportsLongDuration: true,
-    defaultDuration: 5,
-    supportedDurations: SEEDANCE_2_DURATIONS,
-  },
-  "jimeng-video-seedance-2.0-fast-vip": {
-    defaultResolution: "720p",
-    supportedResolutions: ["720p"],
-    defaultBenefit: "seedance_20_fast_720p_output",
-    benefits: {
-      "720p": "seedance_20_fast_720p_output",
-    },
-    supportsLongDuration: true,
-    defaultDuration: 5,
-    supportedDurations: SEEDANCE_2_DURATIONS,
-  },
-  "jimeng-video-seedance-2.0-vip": {
-    defaultResolution: "720p",
-    supportedResolutions: ["720p", "1080p", "4k"],
-    defaultBenefit: "seedance_20_pro_720p_output",
-    benefits: {
-      "720p": "seedance_20_pro_720p_output",
-      "1080p": "seedance_20_pro_1080p_output",
-      "4k": "seedance_20_pro_4k_output",
-    },
-    supportsLongDuration: true,
-    defaultDuration: 5,
-    supportedDurations: SEEDANCE_2_DURATIONS,
-  },
-  "jimeng-video-seedance-1.5-pro": {
-    defaultResolution: "720p",
-    supportedResolutions: ["720p"],
-    defaultBenefit: "dreamina_video_seedance_15_pro",
-    benefits: {
-      "720p": "dreamina_video_seedance_15_pro",
-    },
-    supportsLongDuration: true,
-  },
-  "jimeng-video-3.0-pro": {
-    defaultResolution: "1080p",
-    supportedResolutions: ["1080p"],
-    defaultBenefit: "basic_video_operation_vgfm_v_three_pro",
-    benefits: {
-      "1080p": "basic_video_operation_vgfm_v_three_pro",
-    },
-    supportsLongDuration: true,
-  },
-  "jimeng-video-3.0-fast": {
-    defaultResolution: "720p",
-    supportedResolutions: ["720p", "1080p"],
-    defaultBenefit: "basic_video_operation_vgfm_v_three",
-    benefits: {
-      "720p": "basic_video_operation_vgfm_v_three",
-      "1080p": "basic_video_operation_vgfm_v_three_1080",
-    },
-    supportsLongDuration: true,
-  },
-};
-
 function getVideoModelConfig(model: string): JimengModelConfig {
-  const knownConfig = VIDEO_MODEL_CONFIG[model];
-  if (knownConfig) {
-    return {
-      id: model,
-      type: "video",
-      name: model,
-      description: `Jimeng video model ${model}`,
-      modelReqKey: getModel(model),
-      ...knownConfig,
-    };
-  }
-  return {
-    id: model,
-    type: "video",
-    name: model,
-    description: `Jimeng video model ${model}`,
-    modelReqKey: getModel(model),
-    defaultResolution: "720p",
-    supportedResolutions: ["720p"],
-    defaultBenefit: "basic_video_operation_vgfm_v_three",
-    benefits: {
-      "720p": "basic_video_operation_vgfm_v_three",
-    },
-    supportsLongDuration: model.includes("3.0"),
-  };
+  return getStaticModelConfigOrDefault(model, "video");
 }
 
 function getVideoCommerceInfoFromConfig(modelConfig: JimengModelConfig, resolution: string) {

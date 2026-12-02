@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+import { openDatabase } from './sqlite.ts';
 import path from 'path';
 import fs from 'fs-extra';
 import crypto from 'crypto';
@@ -10,8 +10,7 @@ const DB_PATH = process.env.DB_PATH || './data/jimeng.db';
 fs.ensureDirSync(path.dirname(DB_PATH));
 
 // 初始化数据库连接
-const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
+const db = openDatabase(DB_PATH);
 
 // 初始化表结构
 db.exec(`

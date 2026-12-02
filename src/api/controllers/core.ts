@@ -94,10 +94,7 @@ export async function getCredit(refreshToken: string) {
   const result = await request("POST", "/commerce/v1/benefits/user_credit", refreshToken, {
     data: {},
     headers: {
-      // Cookie: 'x-web-secsdk-uid=ef44bd0d-0cf6-448c-b517-fd1b5a7267ba; s_v_web_id=verify_m4b1lhlu_DI8qKRlD_7mJJ_4eqx_9shQ_s8eS2QLAbc4n; passport_csrf_token=86f3619c0c4a9c13f24117f71dc18524; passport_csrf_token_default=86f3619c0c4a9c13f24117f71dc18524; n_mh=9-mIeuD4wZnlYrrOvfzG3MuT6aQmCUtmr8FxV8Kl8xY; sid_guard=a7eb745aec44bb3186dbc2083ea9e1a6%7C1733386629%7C5184000%7CMon%2C+03-Feb-2025+08%3A17%3A09+GMT; uid_tt=59a46c7d3f34bda9588b93590cca2e12; uid_tt_ss=59a46c7d3f34bda9588b93590cca2e12; sid_tt=a7eb745aec44bb3186dbc2083ea9e1a6; sessionid=a7eb745aec44bb3186dbc2083ea9e1a6; sessionid_ss=a7eb745aec44bb3186dbc2083ea9e1a6; is_staff_user=false; sid_ucp_v1=1.0.0-KGRiOGY2ODQyNWU1OTk3NzRhYTE2ZmZhYmFjNjdmYjY3NzRmZGRiZTgKHgjToPCw0cwbEIXDxboGGJ-tHyAMMITDxboGOAhAJhoCaGwiIGE3ZWI3NDVhZWM0NGJiMzE4NmRiYzIwODNlYTllMWE2; ssid_ucp_v1=1.0.0-KGRiOGY2ODQyNWU1OTk3NzRhYTE2ZmZhYmFjNjdmYjY3NzRmZGRiZTgKHgjToPCw0cwbEIXDxboGGJ-tHyAMMITDxboGOAhAJhoCaGwiIGE3ZWI3NDVhZWM0NGJiMzE4NmRiYzIwODNlYTllMWE2; store-region=cn-gd; store-region-src=uid; user_spaces_idc={"7444764277623653426":"lf"}; ttwid=1|cxHJViEev1mfkjntdMziir8SwbU8uPNVSaeh9QpEUs8|1733966961|d8d52f5f56607427691be4ac44253f7870a34d25dd05a01b4d89b8a7c5ea82ad; _tea_web_id=7444838473275573797; fpk1=fa6c6a4d9ba074b90003896f36b6960066521c1faec6a60bdcb69ec8ddf85e8360b4c0704412848ec582b2abca73d57a; odin_tt=efe9dc150207879b88509e651a1c4af4e7ffb4cfcb522425a75bd72fbf894eda570bbf7ffb551c8b1de0aa2bfa0bd1be6c4157411ecdcf4464fcaf8dd6657d66',
       Referer: "https://jimeng.jianying.com/ai-tool/image/generate",
-      // "Device-Time": 1733966964,
-      // Sign: "f3dbb824b378abea7c03cbb152b3a365"
     }
   });
   const credit = result?.credit;
@@ -266,7 +263,9 @@ export async function request(
       // 检查HTTP状态码
       if (response.status >= 400) {
         logger.warn(`HTTP错误: ${response.status} ${response.statusText}`);
-        if (retries < maxRetries) {
+        // 仅对可恢复的状态（超时、限流、服务端错误）重试；其他 4xx 重试也不会成功
+        const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+        if (retryable && retries < maxRetries) {
           retries++;
           continue;
         }
@@ -351,7 +350,7 @@ export async function checkFileUrl(fileUrl: string) {
     );
   // 检查文件大小
   if (result.headers && result.headers["content-length"]) {
-    const fileSize = parseInt(result.headers["content-length"], 10);
+    const fileSize = parseInt(String(result.headers["content-length"]), 10);
     if (fileSize > FILE_MAX_SIZE)
       throw new APIException(
         EX.API_FILE_EXECEEDS_SIZE,
@@ -654,6 +653,18 @@ export function checkResult(result: AxiosResponse) {
   // 即梦积分不足错误码：5000 (旧) 或 1006 (新)
   if (ret === '5000' || ret === '1006')
     throw new APIException(EX.API_IMAGE_GENERATION_INSUFFICIENT_POINTS, `[积分不足]: ${errmsg} (错误码: ${ret})`);
+
+  // 登录态失效：sessionid 无效、过期或已退出登录
+  if (ret === '1015')
+    throw new APIException(EX.API_TOKEN_EXPIRES, `[登录失效]: sessionid 无效或已过期，请重新获取 (错误码: ${ret})`);
+
+  // 账号无权使用该模型/功能（例如 Seedance 2.5 仅限会员）
+  if (ret === '5006')
+    throw new APIException(EX.API_MEMBERSHIP_REQUIRED, `[需要会员]: 当前账号无权使用该模型，可能需要开通即梦会员 (错误码: ${ret}, ${errmsg})`);
+
+  // 上游繁忙
+  if (ret === '1014')
+    throw new APIException(EX.API_UPSTREAM_BUSY, `[服务繁忙]: 即梦服务繁忙，请稍后重试 (错误码: ${ret})`);
 
   // 上游风控拦截：Seedance 2.0 pro/fast 等链路要求携带浏览器端 SDK 生成的 a_bogus/msToken 签名
   if (ret === '4013' || ret === '1019')

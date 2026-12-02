@@ -23,6 +23,11 @@ export interface JimengModelConfig {
   raw?: any;
 }
 
+/** 默认图片模型 */
+export const DEFAULT_IMAGE_MODEL = "jimeng-image-5.0-lite";
+/** 默认视频模型 */
+export const DEFAULT_VIDEO_MODEL = "jimeng-video-seedance-2.0";
+
 const DRAFT_VERSION = "3.3.20";
 const WEB_VERSION = "7.5.0";
 const MODEL_CACHE_TTL_MS = Number(process.env.JIMENG_MODEL_CACHE_TTL_MS || 5 * 60 * 1000);
@@ -419,7 +424,7 @@ export function getStaticModelConfigs(type?: JimengModelType) {
     .map(cloneModelConfig);
 }
 
-function getStaticModelConfig(modelIdOrReqKey: string, type?: JimengModelType) {
+export function getStaticModelConfig(modelIdOrReqKey: string, type?: JimengModelType) {
   return getStaticModelConfigs(type).find(
     (model) =>
       model.id === modelIdOrReqKey ||
@@ -727,6 +732,21 @@ function uniqueModels(models: JimengModelConfig[]) {
   return [...byKey.values()];
 }
 
+/**
+ * 解析官网 get_common_config 接口返回的模型配置（纯函数，便于测试）
+ *
+ * @param type 模型类型
+ * @param result 接口返回的 data
+ */
+export function parseModelConfigResponse(type: JimengModelType, result: any) {
+  const parse = type === "image" ? parseImageModel : parseVideoModel;
+  return uniqueModels(
+    findObjectsWithModelReqKey(result)
+      .map(parse)
+      .filter(Boolean) as JimengModelConfig[]
+  );
+}
+
 async function fetchImageModelConfigs(refreshToken: string, refresh = false) {
   const result = await request("post", "/mweb/v1/get_common_config", refreshToken, {
     params: {
@@ -742,11 +762,7 @@ async function fetchImageModelConfigs(refreshToken: string, refresh = false) {
     },
   });
 
-  return uniqueModels(
-    findObjectsWithModelReqKey(result)
-      .map(parseImageModel)
-      .filter(Boolean) as JimengModelConfig[]
-  );
+  return parseModelConfigResponse("image", result);
 }
 
 async function fetchVideoModelConfigs(refreshToken: string, refresh = false) {
@@ -766,11 +782,7 @@ async function fetchVideoModelConfigs(refreshToken: string, refresh = false) {
     },
   });
 
-  return uniqueModels(
-    findObjectsWithModelReqKey(result)
-      .map(parseVideoModel)
-      .filter(Boolean) as JimengModelConfig[]
-  );
+  return parseModelConfigResponse("video", result);
 }
 
 async function fetchDynamicModelConfigs(refreshToken: string, refresh = false) {
@@ -809,7 +821,7 @@ async function fetchDynamicModelConfigs(refreshToken: string, refresh = false) {
   return models.map(cloneModelConfig);
 }
 
-function mergeModelConfigs(staticModels: JimengModelConfig[], dynamicModels: JimengModelConfig[]) {
+export function mergeModelConfigs(staticModels: JimengModelConfig[], dynamicModels: JimengModelConfig[]) {
   const byId = new Map<string, JimengModelConfig>();
   const byReqKey = new Map<string, JimengModelConfig>();
 
@@ -881,10 +893,17 @@ export async function resolveModelConfig(
   if (matched) return matched;
   const staticMatch = getStaticModelConfig(modelIdOrReqKey, type);
   if (staticMatch) return staticMatch;
-  return getStaticModelConfig(
-    type === "image" ? "jimeng-image-5.0-lite" : "jimeng-video-seedance-2.0",
-    type
-  )!;
+  return getStaticModelConfigOrDefault(modelIdOrReqKey, type);
+}
+
+/**
+ * 按模型 ID / 别名 / model_req_key 查静态配置，找不到时返回该类型的默认模型
+ */
+export function getStaticModelConfigOrDefault(modelIdOrReqKey: string, type: JimengModelType) {
+  return (
+    getStaticModelConfig(modelIdOrReqKey, type) ||
+    getStaticModelConfig(type === "image" ? DEFAULT_IMAGE_MODEL : DEFAULT_VIDEO_MODEL, type)!
+  );
 }
 
 export function getStaticModelReqKey(

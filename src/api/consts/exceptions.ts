@@ -11,4 +11,6 @@ export default {
     API_VIDEO_GENERATION_FAILED: [-2008, '视频生成失败'],
     API_IMAGE_GENERATION_INSUFFICIENT_POINTS: [-2009, '即梦积分不足'],
     API_RISK_CONTROL_REJECTED: [-2010, '请求被上游风控拦截'],
+    API_MEMBERSHIP_REQUIRED: [-2011, '该模型需要即梦会员'],
+    API_UPSTREAM_BUSY: [-2012, '即梦服务繁忙，请稍后重试'],
 }

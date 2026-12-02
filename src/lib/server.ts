@@ -8,10 +8,29 @@ import _ from 'lodash';
 import Exception from './exceptions/Exception.ts';
 import Request from './request/Request.ts';
 import Response from './response/Response.js';
-import FailureBody from './response/FailureBody.ts';
+import FailureBody, { describeErrorCode } from './response/FailureBody.ts';
 import EX from './consts/exceptions.ts';
 import logger from './logger.ts';
 import config from './config.ts';
+
+/**
+ * 是否保留旧版错误行为（业务错误一律返回 HTTP 200）
+ */
+const LEGACY_ERROR_STATUS = ["1", "true", "yes"].includes(
+    String(process.env.JIMENG_LEGACY_ERROR_STATUS || "").toLowerCase()
+);
+
+/**
+ * 构造失败响应：/v1/* 接口按错误码返回对应 HTTP 状态码（OpenAI 兼容），其他接口保持原行为
+ */
+function buildFailureResponse(ctx: any, err: any) {
+    const failureBody = new FailureBody(err);
+    const isOpenAIRoute = String(ctx?.path || "").startsWith("/v1/");
+    const explicitStatus = err?.httpStatusCode;
+    if (isOpenAIRoute && !LEGACY_ERROR_STATUS && !explicitStatus)
+        failureBody.statusCode = describeErrorCode(failureBody.code).status;
+    return new Response(failureBody);
+}
 
 class Server {
 
@@ -31,8 +50,7 @@ class Server {
             try { await next() }
             catch (err) {
                 logger.error(err);
-                const failureBody = new FailureBody(err);
-                new Response(failureBody).injectTo(ctx);
+                buildFailureResponse(ctx, err).injectTo(ctx);
             }
         });
         // 载荷解析器支持
@@ -75,12 +93,9 @@ class Server {
         this.app.use((ctx: any) => {
             const request = new Request(ctx);
             logger.debug(`-> ${ctx.request.method} ${ctx.request.url} request is not supported - ${request.remoteIP || "unknown"}`);
-            // const failureBody = new FailureBody(new Exception(EX.SYSTEM_NOT_ROUTE_MATCHING, "Request is not supported"));
-            // const response = new Response(failureBody);
             const message = `[请求有误]: 正确请求为 POST -> /v1/chat/completions，当前请求为 ${ctx.request.method} -> ${ctx.request.url} 请纠正`;
             logger.warn(message);
-            const failureBody = new FailureBody(new Error(message));
-            const response = new Response(failureBody);
+            const response = buildFailureResponse(ctx, new Exception(EX.SYSTEM_NOT_ROUTE_MATCHING, message));
             response.injectTo(ctx);
             if(config.system.requestLog)
                 logger.info(`<- ${request.method} ${request.url} ${response.time - request.time}ms`);
@@ -114,8 +129,7 @@ class Server {
                     }
                     catch(err) {
                         logger.error(err);
-                        const failureBody = new FailureBody(err);
-                        const response = new Response(failureBody);
+                        const response = buildFailureResponse(ctx, err);
                         response.injectTo(ctx);
                         resolve({ request, response });
                     }
@@ -123,15 +137,13 @@ class Server {
                 .catch(err => {
                     try {
                         logger.error(err);
-                        const failureBody = new FailureBody(err);
-                        const response = new Response(failureBody);
+                        const response = buildFailureResponse(ctx, err);
                         response.injectTo(ctx);
                         resolve({ request, response });
                     }
                     catch(err) {
                         logger.error(err);
-                        const failureBody = new FailureBody(err);
-                        const response = new Response(failureBody);
+                        const response = buildFailureResponse(ctx, err);
                         response.injectTo(ctx);
                         resolve({ request, response });
                     }
@@ -139,8 +151,7 @@ class Server {
             }
             catch(err) {
                 logger.error(err);
-                const failureBody = new FailureBody(err);
-                const response = new Response(failureBody);
+                const response = buildFailureResponse(ctx, err);
                 response.injectTo(ctx);
                 resolve({ request, response });
             }

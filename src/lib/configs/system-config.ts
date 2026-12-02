@@ -5,6 +5,7 @@ import yaml from 'yaml';
 import _ from 'lodash';
 
 import environment from '../environment.ts';
+import { getEmbeddedFile } from '../embedded.ts';
 
 const CONFIG_PATH = path.join(path.resolve(), 'configs/', environment.env, "/system.yml");
 
@@ -74,9 +75,11 @@ export class SystemConfig {
     }
 
     static load() {
-        if (!fs.pathExistsSync(CONFIG_PATH)) return new SystemConfig();
-        const data = yaml.parse(fs.readFileSync(CONFIG_PATH).toString());
-        return new SystemConfig(data);
+        const content = fs.pathExistsSync(CONFIG_PATH)
+            ? fs.readFileSync(CONFIG_PATH).toString()
+            : getEmbeddedFile(`configs/${environment.env}/system.yml`);
+        if (!content) return new SystemConfig();
+        return new SystemConfig(yaml.parse(content));
     }
 
 }

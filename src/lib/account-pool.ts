@@ -1,4 +1,4 @@
-import Database from "better-sqlite3";
+import { openDatabase } from "./sqlite.ts";
 import crypto from "crypto";
 import fs from "fs-extra";
 import path from "path";
@@ -173,8 +173,7 @@ function credentialInput(input: AccountPoolCreateInput | AccountPoolUpdateInput)
 
 const dbDirectory = path.dirname(DB_PATH);
 fs.ensureDirSync(dbDirectory);
-const db = new Database(DB_PATH);
-db.pragma("journal_mode = WAL");
+const db = openDatabase(DB_PATH);
 db.exec(`
   CREATE TABLE IF NOT EXISTS ${TABLE} (
     id TEXT PRIMARY KEY,

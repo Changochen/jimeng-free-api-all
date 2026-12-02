@@ -5,10 +5,15 @@ import EX from "@/api/consts/exceptions.ts";
 import util from "@/lib/util.ts";
 import { getCredit, receiveCredit, request, uploadFile } from "./core.ts";
 import logger from "@/lib/logger.ts";
-import { JimengModelConfig, resolveImageModelConfig } from "./models.ts";
+import {
+  DEFAULT_IMAGE_MODEL,
+  JimengModelConfig,
+  getStaticModelConfigOrDefault,
+  resolveImageModelConfig,
+} from "./models.ts";
 
 const DEFAULT_ASSISTANT_ID = 513695;
-export const DEFAULT_MODEL = "jimeng-image-5.0-lite";
+export const DEFAULT_MODEL = DEFAULT_IMAGE_MODEL;
 const DRAFT_VERSION = "3.3.20";
 // Draft content version matching the official web client payload (the
 // request-level da_version stays 3.3.20). The payload is kept field-for-field
@@ -18,57 +23,17 @@ const DRAFT_CONTENT_VERSION = "3.0.2";
 const WEB_VERSION = "7.5.0";
 const MIN_VERSION = "3.0.2";
 
-const MODEL_MAP = {
-  "jimeng-image-5.5": "high_aes_general_v55",
-  "jimeng-image-seedream-5.5": "high_aes_general_v55",
-  "seedream-5.5": "high_aes_general_v55",
-  "jimeng-image-5.0-pro": "high_aes_general_v50p_large",
-  "jimeng-image-5.0-lite": "high_aes_general_v50",
-  "jimeng-image-4.7": "high_aes_general_v43",
-  "jimeng-image-4.6": "high_aes_general_v42",
-  "jimeng-image-4.5": "high_aes_general_v40l",
-  "jimeng-image-4.1": "high_aes_general_v41",
-  "jimeng-image-4.0": "high_aes_general_v40",
-  "jimeng-image-3.1": "high_aes_general_v30l_art_fangzhou:general_v3.0_18b",
-  "jimeng-image-3.0": "high_aes_general_v30l:general_v3.0_18b",
-  "jimeng-image-2.0-pro": "high_aes_general_v20_L:general_v2.0_L",
-};
-
-function isHighResImageModel(modelName: string, modelConfig?: JimengModelConfig) {
-  if (modelConfig) return modelConfig.supportedResolutions.includes("2k");
-  return [
-    "jimeng-image-5.5",
-    "jimeng-image-seedream-5.5",
-    "seedream-5.5",
-    "jimeng-image-5.0-lite",
-    "jimeng-image-4.7",
-    "jimeng-image-4.6",
-    "jimeng-image-4.5",
-    "jimeng-image-4.1",
-    "jimeng-image-4.0",
-  ].includes(modelName);
-}
-
-function getImageResolutionLevels(modelName: string) {
-  if (modelName === "jimeng-image-2.0-pro") return ["1k"];
-  if (modelName === "jimeng-image-5.0-pro") return ["4k", "2k", "1.5k"];
-  if (["jimeng-image-5.5", "jimeng-image-seedream-5.5", "seedream-5.5"].includes(modelName))
-    return ["2k", "1.5k"];
-  if (isHighResImageModel(modelName)) return ["4k", "2k"];
-  return ["1k"];
-}
-
 function getImageResolutionFallbacks(
   modelName: string,
   requestedResolution?: string,
   modelConfig?: JimengModelConfig
 ) {
-  const defaultResolution =
-    modelConfig?.defaultResolution || (isHighResImageModel(modelName) ? "2k" : "1k");
-  const supportedResolutions =
+  const config =
     modelConfig?.supportedResolutions?.length
-      ? modelConfig.supportedResolutions
-      : getImageResolutionLevels(modelName);
+      ? modelConfig
+      : getStaticModelConfigOrDefault(modelName, "image");
+  const defaultResolution = config.defaultResolution;
+  const supportedResolutions = config.supportedResolutions;
   const startResolution = supportedResolutions.includes(requestedResolution || "")
     ? requestedResolution
     : defaultResolution;
@@ -186,7 +151,7 @@ function detectAspectRatioKey(prompt: string): string | null {
 }
 
 export function getModel(model: string) {
-  return MODEL_MAP[model] || MODEL_MAP[DEFAULT_MODEL];
+  return getStaticModelConfigOrDefault(model, "image").modelReqKey;
 }
 
 export async function generateImages(
@@ -520,14 +485,16 @@ export async function generateImages(
     failCode,
     item_list = [];
   let retryCount = 0;
-  const MAX_POLL_RETRIES = 120; // 最多轮询120次
+  const MAX_POLL_RETRIES = 120; // 最多轮询120次（间隔逐步拉长，总等待约 6~7 分钟）
 
   while (
     PROCESSING_STATES.includes(status) &&
     (!item_list || item_list.length === 0) &&
     retryCount < MAX_POLL_RETRIES
   ) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    // 前 10 次每秒查询一次，之后逐步拉长间隔，最长 4 秒，减少无效轮询
+    const pollDelay = retryCount < 10 ? 1000 : Math.min(1000 + (retryCount - 10) * 250, 4000);
+    await new Promise((resolve) => setTimeout(resolve, pollDelay));
     retryCount++;
     const result = await request(
       "post",

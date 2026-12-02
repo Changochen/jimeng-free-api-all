@@ -6,6 +6,7 @@
       "allowImportingTsExtensions": true,
       "allowSyntheticDefaultImports": true,
       "noEmit": true,
+      "skipLibCheck": true,
       "paths": {
         "@/*": ["src/*"]
       },
